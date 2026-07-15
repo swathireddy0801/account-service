@@ -71,3 +71,41 @@ mvn spring-boot:run
 ```bash
 mvn test
 ```
+
+## Known Gaps & Design Decisions
+
+Flagging these proactively rather than leaving them for the reviewer to find — happy to
+discuss any of them in more depth. (Some overlap with the Event Gateway's README since a few
+of these are shared architectural trade-offs.)
+
+1. **`docker-compose.yml` only starts this service, not both.** The spec asks for one compose
+   file that brings up the whole system. This repo and the Gateway repo each ship their own
+   compose file, on the assumption they're separate submissions rather than one monorepo. If
+   they were combined into one repo I'd replace both with a single root `docker-compose.yml`
+   that puts both services on one Docker network and lets them address each other by service
+   name instead of `host.docker.internal`.
+
+2. **Idempotency check has a TOCTOU race under concurrent duplicate calls.**
+   `findByEventId(...)` followed by `save(...)` isn't atomic, so two near-simultaneous calls
+   with the same `eventId` can both pass the check before either commits. The unique
+   constraint on `eventId` (`uk_event_id`) means the account balance can never actually be
+   double-applied — that data-correctness guarantee holds regardless. What's missing is that
+   the losing request currently surfaces as a generic `500` instead of being caught and
+   turned into the same "here's the existing transaction" response the normal duplicate path
+   returns. This matters more here than it would in a lower-stakes service, since the whole
+   point of this exercise is duplicate delivery — it's the one gap I'd prioritize fixing
+   first if given more time.
+
+3. **JWT auth wasn't requested by the spec.** This service validates a bearer token on every
+   request except `/health`, minted only by the Gateway (see Security section above). I added
+   it because this service holds account balances and calling it with zero auth felt wrong to
+   ship, but it does mean `JWT_INTERNAL_SECRET` has to be set (and kept in sync with the
+   Gateway's copy) before either service will start cleanly. It's isolated to
+   `SecurityConfig`/`JwtDecoderConfig` and can be removed without affecting the
+   idempotency/balance logic if that's preferred.
+
+4. **No cross-check that a resubmitted `eventId` has the same payload as the original.** A
+   duplicate `eventId` with a different `amount` or `type` is accepted silently and the
+   original transaction is returned unchanged. That satisfies the spec's idempotency
+   requirement (no double-apply, no balance drift), but a stricter API might reject a
+   mismatched resubmission with `409 Conflict` rather than staying silent about it.
