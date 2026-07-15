@@ -8,6 +8,30 @@ It independently checks `eventId` for duplicates, so it stays correct even if th
 retries an apply call. It does not share a database or process state with the Gateway; the two
 only communicate over HTTP.
 
+## Security
+
+The Account Service is an OAuth2 resource server for internal service-to-service calls only -
+it's never called by end users. Every request except `/health` requires a valid JWT bearer token
+signed with `JWT_INTERNAL_SECRET` (HS256), with an `internal:accounts` scope and an audience of
+`account-service`. In practice only the Event Gateway (which mints these tokens for its own
+outbound calls) should ever hold this secret.
+
+**Set a real secret in every environment but local dev** - `application.yml` only has a dev-only
+default:
+
+```bash
+export JWT_INTERNAL_SECRET="<at least 32 random bytes, matching event-gateway>"
+```
+
+**Getting a test token locally** (for calling this service directly, bypassing the Gateway):
+
+```bash
+curl -X POST http://localhost:8081/accounts/acct-1/transactions \
+  -H "Authorization: Bearer $(python3 scripts/generate-test-token.py)" \
+  -H "Content-Type: application/json" \
+  -d '{"eventId":"evt-1","type":"CREDIT","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T14:02:11Z"}'
+```
+
 ## Observability
 
 - **Structured logging**: JSON logs on stdout (see `logback-spring.xml`).

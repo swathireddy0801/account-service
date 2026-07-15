@@ -18,6 +18,14 @@ spring:
     console:
       enabled: false
 
+security:
+  jwt:
+    # Shared secret used to validate internal service-to-service tokens minted
+    # by the Event Gateway. Must match event-gateway's security.jwt.internal-secret.
+    # Override via env var in every environment - this default is for local dev only.
+    internal-secret: ${JWT_INTERNAL_SECRET:dev-only-internal-shared-secret-change-me-32bytes+}
+    internal-audience: account-service
+
 management:
   endpoints:
     web:

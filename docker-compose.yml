@@ -5,6 +5,9 @@ services:
     build: .
     ports:
       - "8081:8081"
+    environment:
+      # Must match event-gateway's JWT_INTERNAL_SECRET exactly.
+      - JWT_INTERNAL_SECRET=${JWT_INTERNAL_SECRET:?set a shared secret of at least 32 bytes}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8081/health"]
       interval: 5s
