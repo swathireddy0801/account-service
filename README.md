@@ -2,7 +2,7 @@
 
 Internal microservice that owns account state. Applies transactions and computes balances from
 its own H2 database. It is not called directly by clients — only by the [Event Gateway](
-https://github.com/YOUR_ORG/event-gateway), which is a separate service/repo.
+https://github.com/swathireddy0801/event-gateway), which is a separate service/repo.
 
 It independently checks `eventId` for duplicates, so it stays correct even if the Gateway ever
 retries an apply call. It does not share a database or process state with the Gateway; the two
@@ -26,10 +26,14 @@ export JWT_INTERNAL_SECRET="<at least 32 random bytes, matching event-gateway>"
 **Getting a test token locally** (for calling this service directly, bypassing the Gateway):
 
 ```bash
-curl -X POST http://localhost:8081/accounts/acct-1/transactions \
+curl -X POST http://localhost:8081/account-service/accounts/acct-1/transactions \
   -H "Authorization: Bearer $(python3 scripts/generate-test-token.py)" \
   -H "Content-Type: application/json" \
   -d '{"eventId":"evt-1","type":"CREDIT","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T14:02:11Z"}'
+```
+```bash
+curl -X GET  http://localhost:8081/account-service/accounts/acct-1/balance \
+  -H "Authorization: Bearer $(python3 scripts/generate-test-token.py)"
 ```
 
 ## Observability
